@@ -1,10 +1,13 @@
 #include "utils.h"
 #include "grid.h"
+#include "bvh.h"
 
 const RegularGrid* Utils::activeGrid = nullptr;   // definición del miembro estático
 
 Utils::Utils()
 { }
+
+const BVH* Utils::activeBVH = nullptr;
 
 double Utils::degreesToRadians(double degrees)
 {
@@ -16,6 +19,8 @@ double Utils::degreesToRadians(double degrees)
 bool Utils::hasIntersection(const Ray& cameraRay, const std::vector<Shape*>& objectsList) //or Shadow Ray
 {
     STAT_INC(shadowRays);          // <-- nueva primera línea
+    if (activeBVH != nullptr)
+        return activeBVH->hasIntersection(cameraRay);
     if (activeGrid != nullptr)
         return activeGrid->hasIntersection(cameraRay);
 
@@ -36,6 +41,8 @@ bool Utils::hasIntersection(const Ray& cameraRay, const std::vector<Shape*>& obj
 bool Utils::getClosestIntersection(const Ray& cameraRay, const std::vector<Shape*>& objectsList, Intersection& its) //or Closest Hit Ray
 {
     STAT_INC(closestHitRays);      // <-- nueva primera línea
+    if (activeBVH != nullptr)
+        return activeBVH->getClosestIntersection(cameraRay, its);
     if (activeGrid != nullptr)
         return activeGrid->getClosestIntersection(cameraRay, its);
 

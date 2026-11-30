@@ -7,9 +7,10 @@
 #include "core/ray.h"
 #include "core/utils.h"
 #include "core/scene.h"
-#include "core/objloader.h" // <--- AÑADIDO: Incluir el loader de OBJs
-#include "core/stats.h"     // <--- AÑADIDO: Incluir la librería de estadísticas
-#include "core/grid.h"      // <--- AÑADIDO: Regular Grid (1st Acceleration Structure)
+#include "core/objloader.h" // <--- Aï¿½ADIDO: Incluir el loader de OBJs
+#include "core/stats.h"     // <--- Aï¿½ADIDO: Incluir la librerï¿½a de estadï¿½sticas
+#include "core/grid.h"      // <--- Aï¿½ADIDO: Regular Grid (1st Acceleration Structure)
+#include "core/bvh.h"      // BVH (2nd Acceleration Structure)
 
 
 #include "shapes/sphere.h"
@@ -224,7 +225,7 @@ void buildSceneSphere(Camera*& cam, Film*& film,
    
 }
 
-// <--- AÑADIDO: NUEVA ESCENA PARA PROBAR EL OBJ
+// <--- Aï¿½ADIDO: NUEVA ESCENA PARA PROBAR EL OBJ
 void buildSceneCornellBoxMesh(Camera*& cam, Film*& film, Scene myScene)
 {
     // Camara: igual que en Cornell Box 2 (en z=-3, mirando hacia +z)
@@ -281,7 +282,7 @@ void buildSceneCornellBoxMesh(Camera*& cam, Film*& film, Scene myScene)
 }
 
 
-void buildSceneCornellBoxWithTriangles(Camera*& cam, Film*& film, Scene myScene, int num_triangles)
+void buildSceneCornellBoxWithTriangles(Camera*& cam, Film*& film, Scene myScene, int num_triangles, int num_clusters = 0)
 {
     // Camara: igual que en Cornell Box 2 (en z=-3, mirando hacia +z)
     Matrix4x4 cameraToWorld = Matrix4x4::translate(Vector3D(0, 0, -3));
@@ -323,16 +324,36 @@ void buildSceneCornellBoxWithTriangles(Camera*& cam, Film*& film, Scene myScene,
     // Local offset for each vertex around the center
     std::uniform_real_distribution<double> distOffset(-triRadius, triRadius);
 
-    for (int i = 0; i < num_triangles; i++) {
-        Vector3D center(distX(gen), distY(gen), distZ(gen));
+    if (num_clusters <= 0) {
+        // Uniform scattering
+        for (int i = 0; i < num_triangles; i++) {
+            Vector3D center(distX(gen), distY(gen), distZ(gen));
 
-        Vector3D v0 = center + Vector3D(distOffset(gen), distOffset(gen), distOffset(gen));
-        Vector3D v1 = center + Vector3D(distOffset(gen), distOffset(gen), distOffset(gen));
-        Vector3D v2 = center + Vector3D(distOffset(gen), distOffset(gen), distOffset(gen));
+            Vector3D v0 = center + Vector3D(distOffset(gen), distOffset(gen), distOffset(gen));
+            Vector3D v1 = center + Vector3D(distOffset(gen), distOffset(gen), distOffset(gen));
+            Vector3D v2 = center + Vector3D(distOffset(gen), distOffset(gen), distOffset(gen));
 
-        // Note: use 'new Triangle(...)' and add it to the scene
-        Shape* triangle = new Triangle(v0, v1, v2, triangleMaterial);
-        myScene.AddObject(triangle);
+            Shape* triangle = new Triangle(v0, v1, v2, triangleMaterial);
+            myScene.AddObject(triangle);
+        }
+    } else {
+        // Triangles scatter in clusters
+        std::vector<Vector3D> centers;
+        for (int c = 0; c < num_clusters; ++c)
+            centers.push_back(Vector3D(distX(gen), distY(gen), distZ(gen)));
+
+        double blobR = 0.9; // spread of triangles within one cluster
+        std::uniform_real_distribution<double> inBlob(-blobR, blobR);
+        for (int i = 0; i < num_triangles; i++) {
+            Vector3D center = centers[i % num_clusters]
+                            + Vector3D(inBlob(gen), inBlob(gen), inBlob(gen));
+
+            Vector3D v0 = center + Vector3D(distOffset(gen), distOffset(gen), distOffset(gen));
+            Vector3D v1 = center + Vector3D(distOffset(gen), distOffset(gen), distOffset(gen));
+            Vector3D v2 = center + Vector3D(distOffset(gen), distOffset(gen), distOffset(gen));
+
+            myScene.AddObject(new Triangle(v0, v1, v2, triangleMaterial));
+        }
     }
 
     // Point light source because we want to run a fast shader such as WhittedIntegrator (direct light only)
@@ -449,18 +470,46 @@ int main()
 
     //buildSceneCornellBox2(cam, film, myScene); //Lab2
 
-    // <--- AÑADIDO: Llamamos a la nueva escena de la malla
+    // <--- Aï¿½ADIDO: Llamamos a la nueva escena de la malla
     //buildSceneMesh(cam, film, myScene);
     //buildSceneCornellBoxMesh(cam, film, myScene);
-    auto start_scene = high_resolution_clock::now();
-    buildSceneCornellBoxWithTriangles(cam, film, myScene, 1000);
+
+    // 0: regular grid // 1: BVH // other value: normal raytracing
+    const int ACCEL_STRUCTURE = 1;
+    // 0: uniform scattering // 1: triangles scatter in clusters
+    const int SCATTERING_PATTERN = 0;
+
+    if (SCATTERING_PATTERN == 0) {
+        buildSceneCornellBoxWithTriangles(cam, film, myScene, 1000); // uniform scattering
+    }
+    else {
+        buildSceneCornellBoxWithTriangles(cam, film, myScene, 30000, 5);
+    }
+
     RegularGrid grid;
-    grid.build(*myScene.objectsList);
-    Utils::setGrid(&grid); // Comment this out to benchmark brute-force!
+    BVH bvh;
+
+    auto start_scene = high_resolution_clock::now();
+
+    if (ACCEL_STRUCTURE == 0) {
+        grid.build(*myScene.objectsList);
+        Utils::setGrid(&grid);
+        std::cout << "Acceleration structure: Regular Grid" << std::endl;
+    }
+    else if (ACCEL_STRUCTURE == 1) {
+        bvh.build(*myScene.objectsList);
+        Utils::setBVH(&bvh);
+        std::cout << "Acceleration structure: BVH -> nodes: " << bvh.nodeCount()
+                  << ", leaves: " << bvh.leafCount()
+                  << ", max depth: " << bvh.maxDepth() << std::endl;
+    }
+    else {
+        std::cout << "Acceleration structure: none (brute force)" << std::endl;
+    }
     auto stop_scene = high_resolution_clock::now();
 
     float duration_sceneS = (durationMs(stop_scene - start_scene) / 1000.0).count();
-    std::cout << "BUILDING_SCENE_AND_REGULAR_GRID_TIME(s): " << duration_sceneS << std::endl;
+    std::cout << "ACCELERATION_STRUCTURE_BUILD_TIME(s): " << duration_sceneS << std::endl;
 
     //---------------------------------------------------------------------------
 
@@ -469,7 +518,7 @@ int main()
 
     // Launch some rays! TASK 2,3,...  
     
-    Stats::get().reset(); // <--- AÑADIDO: Resetea las estadísticas antes de empezar a trazar rayos
+    Stats::get().reset(); // <--- Aï¿½ADIDO: Resetea las estadï¿½sticas antes de empezar a trazar rayos
 
     std::cout << "Number of Objects: " << myScene.objectsList->size() << std::endl;
 
@@ -485,7 +534,7 @@ int main()
     float durationS = (durationMs(stop - start) / 1000.0).count() ;
     std::cout <<  "FINAL_TIME(s): " << durationS << std::endl;
 
-    Stats::get().print(); // <--- AÑADIDO: Imprime el resultado de las estadísticas
+    Stats::get().print(); // <--- Aï¿½ADIDO: Imprime el resultado de las estadï¿½sticas
 
     std::cout << "\n\n" << std::endl;
     return 0;

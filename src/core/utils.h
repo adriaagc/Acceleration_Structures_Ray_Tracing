@@ -14,6 +14,7 @@
 #define PBWIDTH 60
 
 class RegularGrid; // forward declaration
+class BVH; // forward declaration
 
 class Utils
 {
@@ -21,6 +22,10 @@ public:
     // For acceleration structures (regular grid):
     static const RegularGrid* activeGrid;
     static void setGrid(const RegularGrid* grid) { activeGrid = grid; }
+
+
+    static const BVH* activeBVH;
+    static void setBVH(const BVH* bvh) { activeBVH = bvh; }
 
     Utils();
 
