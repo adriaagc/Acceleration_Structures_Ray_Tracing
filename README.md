@@ -1,3 +1,21 @@
+## Configuration (Acceleration Structures & Triangle Generation)
+
+In `main.cpp`, you can easily switch between acceleration structures and triangle scattering patterns by modifying the constants inside `main()`:
+
+* **Acceleration Structure (`ACCEL_STRUCTURE`)**:
+  * `0`: Regular Grid
+  * `1`: BVH (Bounding Volume Hierarchy)
+  * Any other value: None (brute-force ray tracing)
+
+* **Triangle Generation (`SCATTERING_PATTERN`)**:
+  * `0`: Uniform scattering across the Cornell Box
+  * `1`: Clustered scattering (groups triangles into clusters; you can also adjust the number of triangles and clusters passed to `buildSceneCornellBoxWithTriangles`)
+
+* **Customizing Clusterization**:
+  Inside `buildSceneCornellBoxWithTriangles()` in `main.cpp`, you can change the random seed (`std::mt19937 gen(41);`) and the cluster spread/blob size (`double blobR = 0.3;`) to obtain different clusterizations.
+
+---
+
 # ACG_RayTracing
 # Advanced Computer Graphics Ray Tracing Part
 
@@ -127,4 +145,3 @@ Cmake Tools
 Check [this link](https://gourav.io/blog/setup-vscode-to-run-debug-c-cpp-code) to learn how to debug the framework in Visual Studio Code.
 
 First, open the project folder where the CMakeLists.txt is located, then open the CMake tab on the left, configure and build the project.
-
