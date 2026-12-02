@@ -78,12 +78,13 @@ bool RegularGrid::getClosestIntersection(const Ray& r, Intersection& its) const 
     // 2. Test ray against the grid's outer AABB
     double tEnter, tExit;
     if (cells.empty() || !bounds.intersect(r, tEnter, tExit))
-        return hit;
+        return hit; //false
 
     // Starting point inside the grid
-    double tStart = std::max(tEnter, r.minT);
+    double tStart = std::max(tEnter, r.minT); // ensure the ray's origin is behind tEnter
     Vector3D startPt = r.o + r.d * tStart;
 
+    // Compute the index of the voxel that is intersected by the ray first.
     int ix = std::clamp((int)((startPt.x - bounds.min.x) / cellSize.x), 0, nx - 1);
     int iy = std::clamp((int)((startPt.y - bounds.min.y) / cellSize.y), 0, ny - 1);
     int iz = std::clamp((int)((startPt.z - bounds.min.z) / cellSize.z), 0, nz - 1);

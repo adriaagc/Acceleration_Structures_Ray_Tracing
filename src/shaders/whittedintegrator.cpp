@@ -40,7 +40,9 @@ Vector3D WhittedIntegrator::computeColor(const Ray& r, const std::vector<Shape*>
                 Ray lightToObject = Ray(s->sampleLightPosition(), -wi);
                 lightToObject.maxT = d - 1.0E-4; // the ray must finish before reaching x.
                 int visibility = int(!Utils::hasIntersection(lightToObject, objList)); // if it has intersected then visibility is 0.
-                lo += li * fr * dot(wi, n) * visibility; // / (d * d);    // divide by d^2 because light intensity fades as we move away from the point light source.
+                double cosTheta = std::max(0.0, dot(wi, n));
+                lo += li * fr * cosTheta * visibility;
+                //lo += li * fr * dot(wi, n) * visibility; // / (d * d);    // divide by d^2 because light intensity fades as we move away from the point light source.
             }
         }
         // 4.5.4 Perfect Specular Refraction

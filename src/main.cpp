@@ -311,7 +311,7 @@ void buildSceneCornellBoxWithTriangles(Camera*& cam, Film*& film, Scene myScene,
 
 
     // Random number generator with a fixed seed (42) for reproducible tests
-    std::mt19937 gen(42);
+    std::mt19937 gen(41);
 
     double triRadius = 0.3; // Max distance from triangle center to each vertex
     double margin = triRadius + 0.1; // Keep triangles from clipping into walls
@@ -342,7 +342,7 @@ void buildSceneCornellBoxWithTriangles(Camera*& cam, Film*& film, Scene myScene,
         for (int c = 0; c < num_clusters; ++c)
             centers.push_back(Vector3D(distX(gen), distY(gen), distZ(gen)));
 
-        double blobR = 0.9; // spread of triangles within one cluster
+        double blobR = 0.3; // spread of triangles within one cluster
         std::uniform_real_distribution<double> inBlob(-blobR, blobR);
         for (int i = 0; i < num_triangles; i++) {
             Vector3D center = centers[i % num_clusters]
@@ -475,15 +475,15 @@ int main()
     //buildSceneCornellBoxMesh(cam, film, myScene);
 
     // 0: regular grid // 1: BVH // other value: normal raytracing
-    const int ACCEL_STRUCTURE = 1;
+    const int ACCEL_STRUCTURE = 0;
     // 0: uniform scattering // 1: triangles scatter in clusters
     const int SCATTERING_PATTERN = 0;
 
     if (SCATTERING_PATTERN == 0) {
-        buildSceneCornellBoxWithTriangles(cam, film, myScene, 1000); // uniform scattering
+        buildSceneCornellBoxWithTriangles(cam, film, myScene, 10000); // uniform scattering
     }
     else {
-        buildSceneCornellBoxWithTriangles(cam, film, myScene, 30000, 5);
+        buildSceneCornellBoxWithTriangles(cam, film, myScene, 10000, 5);
     }
 
     RegularGrid grid;
